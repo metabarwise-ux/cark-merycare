@@ -9,6 +9,8 @@
   var STATS_KEY = 'mcw:' + base.id;
   var LOG_KEY = 'mcw-log:' + base.id;
   var DEFAULT_PASS = 'merycare2026';
+  function sig(p) { var s = JSON.stringify(p), h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return String(h); }
+  var BASE_SIG = sig(base.prizes);
 
   function load(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
   function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
@@ -16,6 +18,7 @@
 
   /* 1) Kayıtlı ayarları çark çizilmeden önce uygula */
   var over = load(ADMIN_KEY, null);
+  if (over && over.cfg && over.baseSig !== BASE_SIG) { delete over.cfg; save(ADMIN_KEY, over); }
   if (over && over.cfg) {
     var merged = Object.assign({}, base, over.cfg, { id: base.id });
     cfgEl.textContent = JSON.stringify(merged);
@@ -130,6 +133,7 @@
 
   function persist(msgEl) {
     var d = getDraft(); var o = load(ADMIN_KEY, {});
+    o.baseSig = BASE_SIG;
     o.cfg = { prizes: d.prizes, duration: d.duration, sound: d.sound, kiosk: d.kiosk, autoReset: d.autoReset, cooldownHours: d.cooldownHours };
     if (save(ADMIN_KEY, o)) { if (msgEl) { msgEl.className = 'note ok'; msgEl.textContent = 'Kaydedildi. Çark yenileniyor…'; } setTimeout(function () { location.reload(); }, 700); }
     else if (msgEl) { msgEl.className = 'note bad'; msgEl.textContent = 'Kaydedilemedi: tarayıcı depolaması kapalı olabilir.'; }
@@ -248,7 +252,7 @@
       r.onload = function () {
         var m = body.querySelector('[data-msg]');
         try { var data = JSON.parse(r.result); if (!data.cfg || !Array.isArray(data.cfg.prizes) || data.cfg.prizes.length < 2) throw 0;
-          var o = load(ADMIN_KEY, {}); o.cfg = data.cfg; save(ADMIN_KEY, o); m.className = 'note ok'; m.textContent = 'Ayarlar yüklendi. Çark yenileniyor…'; setTimeout(function () { location.reload(); }, 700);
+          var o = load(ADMIN_KEY, {}); o.cfg = data.cfg; o.baseSig = BASE_SIG; save(ADMIN_KEY, o); m.className = 'note ok'; m.textContent = 'Ayarlar yüklendi. Çark yenileniyor…'; setTimeout(function () { location.reload(); }, 700);
         } catch (err) { m.className = 'note bad'; m.textContent = 'Dosya okunamadı ya da geçersiz.'; }
       };
       r.readAsText(f);
